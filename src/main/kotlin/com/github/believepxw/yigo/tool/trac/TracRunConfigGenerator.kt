@@ -10,7 +10,7 @@ import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.spring.boot.run.SpringBootApplicationConfigurationType
 import com.intellij.spring.boot.run.SpringBootApplicationRunConfiguration
-import com.intellij.openapi.application.runReadAction
+import com.intellij.openapi.application.ApplicationManager
 import kotlin.jvm.java
 
 object TracRunConfigGenerator {
@@ -38,7 +38,7 @@ object TracRunConfigGenerator {
 
         if (settingsState.defaultMainClass.isNotBlank()) {
             config.setMainClassName(settingsState.defaultMainClass)
-            runReadAction {
+            ApplicationManager.getApplication().runReadAction {
                 val javaPsiFacade = JavaPsiFacade.getInstance(project)
                 val searchScope = GlobalSearchScope.projectScope(project)
                 val mainClass = javaPsiFacade.findClass(settingsState.defaultMainClass, searchScope)

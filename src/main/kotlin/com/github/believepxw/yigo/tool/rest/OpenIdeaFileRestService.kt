@@ -2,6 +2,7 @@ package com.github.believepxw.yigo.tool.rest
 
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -50,7 +51,7 @@ class OpenIdeaFileRestService : RestService() {
                 
                 if (activeProject != null) {
                     FileEditorManager.getInstance(activeProject).focusedEditor
-                    FileEditorManager.getInstance(activeProject).openFile(virtualFile, true)
+                    FileEditorManager.getInstance(activeProject).openEditor(OpenFileDescriptor(activeProject, virtualFile), true)
                     
                     // Bring the IDEA window to the front
                     val frame = WindowManager.getInstance().getFrame(activeProject)

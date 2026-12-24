@@ -14,6 +14,7 @@ import com.intellij.openapi.editor.event.CaretListener
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerEvent
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.ToolWindow
@@ -980,7 +981,7 @@ class YigoLayoutPanel(val project: Project, private val toolWindow: ToolWindow) 
         val currentEditor = fileEditorHelper.selectedTextEditor
         
         if (currentEditor == null || currentEditor.document != PsiDocumentManager.getInstance(project).getDocument(psiFile!!)) {
-             fileEditorHelper.openFile(vFile!!, true)
+             fileEditorHelper.openEditor(OpenFileDescriptor(project, vFile!!), true)
         } else {
              isNavigatingToXml = true
         }
@@ -1660,9 +1661,12 @@ class YigoLayoutPanel(val project: Project, private val toolWindow: ToolWindow) 
         val ds = DragSource.getDefaultDragSource()
         val listener = object : DragGestureListener {
              override fun dragGestureRecognized(dge: DragGestureEvent) {
-                 val transferable = StringSelection(tag.getAttributeValue("Key") ?: "")
-                 ds.startDrag(dge, DragSource.DefaultMoveDrop, transferable, null)
+                 val key = ApplicationManager.getApplication().runReadAction<String> {
+                     if (tag.isValid) tag.getAttributeValue("Key") ?: "" else ""
+                 }
                  DragContext.draggedTag = tag
+                 val transferable = StringSelection(key)
+                 ds.startDrag(dge, DragSource.DefaultMoveDrop, transferable, null)
              }
          }
         ds.createDefaultDragGestureRecognizer(panel, DnDConstants.ACTION_MOVE, listener)
@@ -1872,6 +1876,7 @@ class YigoLayoutPanel(val project: Project, private val toolWindow: ToolWindow) 
             isOpaque = false
             border = JBUI.Borders.empty(0, 4, 4, 4)
         }
+        contentGrid.transferHandler = TableDropHandler(tag, project)
         addContainerContextMenu(contentGrid, tag)
         contentGrid.addMouseListener(object : MouseAdapter() {
             override fun mouseClicked(e: MouseEvent) = navToGrid(e)
@@ -2333,6 +2338,17 @@ class YigoLayoutPanel(val project: Project, private val toolWindow: ToolWindow) 
             
             val colCollection = tag.findFirstSubTag("GridColumnCollection")
             val allColumns = colCollection?.findSubTags("GridColumn") ?: emptyArray()
+            if (allColumns.size > 1) {
+                val reorderItem = JMenuItem("批量调整列顺序...", AllIcons.Actions.MoveUp)
+                reorderItem.addActionListener {
+                    val dialog = YigoColumnReorderDialog(this, tag, targetTag)
+                    if (dialog.hasColumns()) {
+                        dialog.show()
+                    }
+                }
+                menu.add(reorderItem)
+            }
+
             val hiddenCount = allColumns.count { isColumnHidden(it, tag) }
             if (hiddenCount > 0) {
                 val isHiding = shouldHideInvisibleColumns(tag)

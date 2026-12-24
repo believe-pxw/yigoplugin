@@ -4,6 +4,25 @@
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-24
+
+### Added
+
+- **表格列批量调整顺序 (`YigoColumnReorderDialog`)**：
+  - 在 `YigoLayoutPanel` 表格（`Grid`）右键菜单中新增「批量调整列顺序...」入口，支持多选（`Ctrl`/`Shift`）、列表内直接拖拽排序、搜索高亮定位与一键全选匹配、置顶/上移/下移/置底（支持 `Alt` 方向键快捷操作）、一步移到指定列之前/之后、隐藏列一键沉底及还原顺序。
+  - 采用最小移动算法在单次 `WriteCommandAction` 中同步重排 `GridColumnCollection` 下的 `GridColumn` 与各 `GridRow` 下的 `GridCell`，支持 `Ctrl + Z` 整体撤销。
+
+### Changed
+
+- **IntelliJ 平台废弃 API 替换**：
+  - 将 `YigoLayoutPanel` 与 `OpenIdeaFileRestService` 中的 `FileEditorManager.openFile(VirtualFile, boolean)` 替换为 `FileEditorManager.openEditor(OpenFileDescriptor, boolean)`。
+  - 将 `TracRunConfigGenerator` 中的 `ActionsKt.runReadAction` 替换为 `ApplicationManager.getApplication().runReadAction`，消除新版 IDE（2026.x）Plugin Verifier 的废弃 API 警告。
+
+### Fixed
+
+- **修复 `YigoLayoutPanel` 表格列无法拖动换位问题**：
+  - 为 `populateWrappedGridTable` 中的 `contentGrid` 绑定 `TableDropHandler`，并将列落点命中逻辑升级为沿组件树深层查找（`SwingUtilities.getDeepestComponentAt`）与相对坐标换算，同时补充同表格归属校验与 `ReadAction` 保护。
+
 ## [1.2.1] - 2026-10-13
 
 ### Changed
@@ -54,7 +73,8 @@
 
 - Initial scaffold created from [IntelliJ Platform Plugin Template](https://github.com/JetBrains/intellij-platform-plugin-template)
 
-[Unreleased]: https://github.com/believe-pxw/yigo/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/believe-pxw/yigo/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/believe-pxw/yigo/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/believe-pxw/yigo/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/believe-pxw/yigo/compare/v1.0.2...v1.2.0
 [1.0.2]: https://github.com/believe-pxw/yigo/commits/v1.0.2

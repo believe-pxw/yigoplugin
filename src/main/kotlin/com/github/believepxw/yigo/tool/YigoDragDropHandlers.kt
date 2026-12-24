@@ -8,6 +8,7 @@ import com.intellij.psi.xml.XmlTag
 import java.awt.Component
 import java.awt.Container
 import javax.swing.JComponent
+import javax.swing.SwingUtilities
 import javax.swing.TransferHandler
 
 object DragContext {
@@ -131,31 +132,40 @@ class GridDropHandler(private val panel: YigoLayoutPanel, private val gridTag: X
 
 class TableDropHandler(private val gridTag: XmlTag, private val project: Project) : TransferHandler() {
     override fun canImport(support: TransferSupport): Boolean {
-        val dragged = DragContext.draggedTag
-        return dragged != null && dragged.name == "GridColumn"
+        val dragged = DragContext.draggedTag ?: return false
+        return ApplicationManager.getApplication().runReadAction<Boolean> {
+            dragged.isValid && dragged.name == "GridColumn" && dragged.parentTag?.parentTag == gridTag
+        }
     }
 
     override fun importData(support: TransferSupport): Boolean {
         val draggedTag = DragContext.draggedTag ?: return false
-        if (draggedTag.name != "GridColumn") return false
+        val isDraggedValidCol = ApplicationManager.getApplication().runReadAction<Boolean> {
+            draggedTag.isValid && draggedTag.name == "GridColumn" && draggedTag.parentTag?.parentTag == gridTag
+        }
+        if (!isDraggedValidCol) return false
 
         val dropLocation = support.dropLocation as? DropLocation ?: return false
         val component = support.component as? Container ?: return false
+        val dropPoint = dropLocation.dropPoint
 
         var targetTag: XmlTag? = null
         var insertBefore = false
 
         ApplicationManager.getApplication().runReadAction {
-            for (comp in component.components) {
-                if (comp.bounds.contains(dropLocation.dropPoint)) {
-                    val tag = (comp as? JComponent)?.getClientProperty("YigoXmlTag") as? XmlTag
-                    if (tag != null && tag.isValid && tag.name == "GridColumn") {
+            var current: Component? = SwingUtilities.getDeepestComponentAt(component, dropPoint.x, dropPoint.y)
+            while (current != null) {
+                val tag = (current as? JComponent)?.getClientProperty("YigoXmlTag") as? XmlTag
+                if (tag != null) {
+                    if (tag.isValid && tag.name == "GridColumn" && tag.parentTag == draggedTag.parentTag) {
                         targetTag = tag
-                        val center = comp.x + comp.width / 2
-                        insertBefore = dropLocation.dropPoint.x < center
+                        val localPoint = SwingUtilities.convertPoint(component, dropPoint, current)
+                        insertBefore = localPoint.x < current.width / 2
                     }
                     break
                 }
+                if (current === component) break
+                current = current.parent
             }
         }
 
@@ -164,8 +174,9 @@ class TableDropHandler(private val gridTag: XmlTag, private val project: Project
 
         ApplicationManager.getApplication().invokeLater {
             WriteCommandAction.runWriteCommandAction(project) {
+                if (!draggedTag.isValid || !targetTag!!.isValid || !gridTag.isValid) return@runWriteCommandAction
                 val parent = targetTag!!.parentTag
-                if (parent != null) {
+                if (parent != null && parent == draggedTag.parentTag) {
                     moveColumnAndCells(gridTag, draggedTag, targetTag!!, insertBefore)
                 }
             }
